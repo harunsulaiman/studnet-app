@@ -13,6 +13,13 @@ jobs:
   verify:
     name: typecheck + build
     runs-on: ubuntu-latest
+    # prisma validate resolves env("DATABASE_URL") even though it never connects.
+    env:
+      DATABASE_URL: postgresql://studnet:studnet_dev_password@localhost:5432/studnet?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://studnet:studnet_dev_password@localhost:5432/studnet?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_ACCESS_SECRET: ci-access-secret-not-a-production-value
+      JWT_REFRESH_SECRET: ci-refresh-secret-not-a-production-value
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
