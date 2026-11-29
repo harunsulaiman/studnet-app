@@ -25,7 +25,7 @@ export default function PublicProfilePage({ params }: { params: Promise<{ handle
     void getPublicProfile(handle).then((item) => {
 
       setProfile(item);
-      setFollowing(Boolean(item?.followingYou));
+      setFollowing(Boolean(item?.isFollowing));
     });
   }, [handle]);
 

@@ -28,6 +28,7 @@
     "db:up": "docker compose up -d postgres redis",
     "db:down": "docker compose down",
     "smoke": "powershell -NoProfile -File scripts/smoke.ps1",
+    "test:api": "bash scripts/api-integration.sh",
     "test:e2e": "npm run test:e2e -w @studnet/web",
     "format": "prettier --write \"**/*.{ts,tsx,json,md,css,prisma,yml,yaml}\""
   },

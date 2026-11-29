@@ -1,8 +1,20 @@
-node_modules
-dist
-.next
+**/node_modules
+**/dist
+**/.next
+**/test-results
+**/playwright-report
 .git
-.env
-.env.*
+.vercel
+# Env files must never be baked into an image: a nested apps/*/.env overrides
+# production config at runtime (e.g. SESSION_COOKIE_DOMAIN=localhost broke cookies).
+**/.env
+**/.env.*
+*.log
 npm-debug.log*
 coverage
+.neon-store.json
+apps/web/public
+fly-deploy-*.log
+dev.log
+deploy.log
+api-dotenv-*.log

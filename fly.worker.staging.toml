@@ -1,0 +1,30 @@
+# Staging BullMQ worker — separate Fly app and separate Redis DB index/instance from production.
+app = 'studnet-worker-staging'
+primary_region = 'lhr'
+
+kill_signal = 'SIGTERM'
+kill_timeout = '30s'
+
+[build]
+  dockerfile = 'apps/worker/Dockerfile'
+
+[env]
+  NODE_ENV = 'production'
+  WORKER_HEALTH_PORT = '8081'
+
+[processes]
+  app = 'node apps/worker/dist/main.js'
+
+# Internal probes only; this app exposes no public HTTP service.
+[checks.worker-ready]
+  type = 'http'
+  port = 8081
+  path = '/ready'
+  interval = '15s'
+  timeout = '3s'
+  grace_period = '20s'
+
+[[vm]]
+  memory = '256mb'
+  cpu_kind = 'shared'
+  cpus = 1

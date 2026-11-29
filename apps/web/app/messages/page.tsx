@@ -23,9 +23,10 @@ export default function MessagesPage() {
   const [messages, setMessages] = useState<MessageItem[]>([]);
 
   useEffect(() => {
+    const requestedId = new URLSearchParams(window.location.search).get('c');
     void getConversations().then((items) => {
       setConversations(items);
-      
+      if (requestedId && items.some((item) => item.id === requestedId)) setActiveId(requestedId);
     });
   }, []);
 

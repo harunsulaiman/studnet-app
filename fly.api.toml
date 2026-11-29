@@ -1,8 +1,19 @@
 app = 'studnet-api'
 primary_region = 'iad'
 
+# Nest needs time to drain HTTP/socket connections (app.enableShutdownHooks()).
+# These must stay before the first table header or TOML binds them to that table.
+kill_signal = 'SIGTERM'
+kill_timeout = '30s'
+
 [build]
   dockerfile = 'apps/api/Dockerfile'
+
+# Migrations run once per deploy in an ephemeral machine, before traffic shifts.
+# A failing migration aborts the release instead of shipping a broken version.
+[deploy]
+  release_command = 'npm run prisma:deploy -w @studnet/api'
+  strategy = 'rolling'
 
 [env]
   NODE_ENV = 'production'
@@ -22,6 +33,13 @@ primary_region = 'iad'
     grace_period = '10s'
     method = 'GET'
     path = '/api/v1/health'
+
+  [[http_service.checks]]
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '20s'
+    method = 'GET'
+    path = '/api/v1/health/ready'
 
 [[vm]]
   memory = '512mb'

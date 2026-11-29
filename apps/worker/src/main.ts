@@ -1,9 +1,14 @@
+import { createServer } from 'node:http';
 import { Queue, Worker } from 'bullmq';
 import IORedis, { type RedisOptions } from 'ioredis';
 import * as Sentry from '@sentry/node';
 
 if (process.env.SENTRY_DSN) {
-  Sentry.init({ dsn: process.env.SENTRY_DSN, tracesSampleRate: 0.1 });
+  Sentry.init({
+    dsn: process.env.SENTRY_DSN,
+    environment: process.env.SENTRY_ENVIRONMENT?.trim() || process.env.NODE_ENV || 'development',
+    tracesSampleRate: 0.1,
+  });
 }
 
 const redisUrl = process.env.REDIS_URL;
@@ -32,13 +37,57 @@ worker.on('failed', (job, error) => {
   Sentry.captureException(error);
 });
 
-async function shutdown() {
+const healthPort = Number(process.env.WORKER_HEALTH_PORT ?? 8081);
+const health = createServer(async (request, response) => {
+  if (request.url === '/health') {
+    response.writeHead(200, { 'content-type': 'application/json' });
+    response.end(JSON.stringify({ status: 'ok', service: 'studnet-worker' }));
+    return;
+  }
+
+  if (request.url === '/ready') {
+    let redis: 'up' | 'down' = 'down';
+    try {
+      redis = (await connection.ping()) === 'PONG' ? 'up' : 'down';
+    } catch {
+      redis = 'down';
+    }
+    const workerReady = worker.isRunning();
+    const ok = redis === 'up' && workerReady;
+    response.writeHead(ok ? 200 : 503, { 'content-type': 'application/json' });
+    response.end(
+      JSON.stringify({
+        status: ok ? 'ok' : 'degraded',
+        checks: { redis, worker: workerReady ? 'up' : 'down' },
+      }),
+    );
+    return;
+  }
+
+  response.writeHead(404, { 'content-type': 'application/json' });
+  response.end(JSON.stringify({ error: 'Not found' }));
+});
+health.listen(healthPort, () => {
+  console.log(JSON.stringify({ event: 'worker.health', port: healthPort }));
+});
+
+let shuttingDown = false;
+async function shutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(JSON.stringify({ event: 'worker.shutdown', signal }));
+  health.close();
   await worker.close();
   await queue.close();
   await connection.quit();
   process.exit(0);
 }
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+process.on('SIGTERM', () => void shutdown('SIGTERM'));
+process.on('SIGINT', () => void shutdown('SIGINT'));
+
+process.on('unhandledRejection', (reason) => {
+  Sentry.captureException(reason);
+  console.error(JSON.stringify({ event: 'unhandledRejection', error: String(reason) }));
+});
 
 console.log(JSON.stringify({ event: 'worker.ready', queue: 'studnet-jobs' }));

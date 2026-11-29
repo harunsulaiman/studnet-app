@@ -19,12 +19,17 @@ export default function AuthPage() {
     event.preventDefault();
     setBusy(true);
     setError('');
-    const ok = mode === 'login'
-      ? await loginUser(email, password)
-      : await registerUser(displayName, email, password);
-    setBusy(false);
-    if (ok) router.push('/profile');
-    else setError('Unable to sign in. Check your details and try again.');
+    try {
+      const ok = mode === 'login'
+        ? await loginUser(email, password)
+        : await registerUser(displayName, email, password);
+      if (ok) { router.push('/profile'); return; }
+      setError('Unable to sign in. Check your details and try again.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to sign in. Check your details and try again.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (

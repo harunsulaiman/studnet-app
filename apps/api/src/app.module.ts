@@ -5,6 +5,8 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AuthModule } from './auth/auth.module';
 import { HealthModule } from './health/health.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { RedisModule } from './common/redis/redis.module';
+import { THROTTLE_MEDIUM_LIMIT, THROTTLE_SHORT_LIMIT } from './common/config/env';
 import { UploadsModule } from './uploads/uploads.module';
 import { ContentModule } from './content/content.module';
 
@@ -13,11 +15,12 @@ import { ContentModule } from './content/content.module';
     ConfigModule.forRoot({ isGlobal: true }),
     ThrottlerModule.forRoot({
       throttlers: [
-        { name: 'short', ttl: 1000, limit: 10 },
-        { name: 'medium', ttl: 60_000, limit: 120 },
+        { name: 'short', ttl: 1_000, limit: THROTTLE_SHORT_LIMIT },
+        { name: 'medium', ttl: 60_000, limit: THROTTLE_MEDIUM_LIMIT },
       ],
     }),
     PrismaModule,
+    RedisModule,
     HealthModule,
     AuthModule,
     ContentModule,

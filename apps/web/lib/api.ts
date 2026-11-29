@@ -25,12 +25,19 @@ export interface ProfileItem {
   bio: string | null; avatarUrl: string | null;
   posts: number; likes: number; answers: number; resources: number; saved: number;
 }
-export interface PublicProfileItem extends ProfileItem {
+export interface PublicProfileItem {
+  id: string; name: string; handle: string; initials: string; verified: boolean;
+  verification: string; bio: string; avatarUrl: string | null;
+  university: string; department: string; programme: string; level: number | null;
+  posts: number; likes: number; answers: number; resources: number; saved: number;
   followers: number; following: number; mutuals: string[];
-  canMessage: boolean; followingYou: boolean; joined: string;
+  canMessage: boolean; isFollowing: boolean; followsYou: boolean; joined: string;
+}
+export interface SearchPostItem {
+  id: string; body: string; createdAt: string; authorName: string; authorHandle: string;
 }
 export interface SearchResult {
-  people: PublicProfileItem[]; posts: PostItem[];
+  people: PublicProfileItem[]; posts: SearchPostItem[];
   opportunities: OpportunityItem[]; resources: { id: string; title: string; courseCode: string; type: string; sizeLabel: string | null }[];
 }
 
@@ -77,10 +84,12 @@ async function api<T>(path: string, init?: RequestInit, retry = true): Promise<T
 
 type ApiPost = {
   id: string; type: string; typeLabel: string; body: string;
-  author: { name: string; handle: string; initials: string; verified: boolean };
-  timestamp: string; likes: number; replies: number; liked: boolean; saved: boolean;
+  createdAt: string; authorName: string; authorHandle: string; authorInitials: string;
+  authorVerified: boolean; authorAvatarUrl?: string | null;
+  likes: number; replies: number; liked: boolean; saved: boolean;
   hashtags: string[]; mediaKind?: string | null; mediaLabel?: string | null;
 };
+type ApiSearchPost = { id: string; body: string; createdAt: string; authorName: string; authorHandle: string };
 type ApiConversation = {
   id: string; name: string; isGroup: boolean; pinned: boolean;
   participants: { userId: string; user: { displayName: string } }[];
@@ -102,11 +111,11 @@ function timeLabel(value: string): string {
 }
 function mapPost(post: ApiPost): PostItem {
   return {
-    id: post.id, name: post.author.name, avatar: post.author.initials, color: 'violet',
-    verified: post.author.verified, type: post.type, typeLabel: post.typeLabel,
-    handle: post.author.handle, meta: timeLabel(post.timestamp), text: post.body,
+    id: post.id, name: post.authorName, avatar: post.authorInitials, color: 'violet',
+    verified: post.authorVerified, type: post.type, typeLabel: post.typeLabel,
+    handle: post.authorHandle, meta: timeLabel(post.createdAt), text: post.body,
     media: post.mediaKind ? post.mediaLabel ?? post.mediaKind : null,
-    mediaLabel: post.mediaLabel, hashtags: post.hashtags ?? [],
+    mediaLabel: post.mediaLabel ?? null, hashtags: post.hashtags ?? [],
     likes: post.likes, comments: post.replies, shares: 0,
     liked: post.liked, saved: post.saved, replies: [],
   };
@@ -149,7 +158,7 @@ export async function toggleSave(id: string): Promise<void> {
   await api(`/content/posts/${id}/save`, { method: 'POST' });
 }
 export async function addReply(id: string, text: string): Promise<void> {
-  await api(`/content/posts/${id}/reply`, { method: 'POST', body: JSON.stringify({ text }) });
+  await api(`/content/posts/${id}/replies`, { method: 'POST', body: JSON.stringify({ body: text }) });
 }
 export async function getConversations(): Promise<ConversationItem[]> {
   return api<ApiConversation[]>('/content/conversations').then((r) => r.map(mapConversation));
@@ -178,7 +187,7 @@ export async function getPublicProfile(handle: string): Promise<PublicProfileIte
   return api<PublicProfileItem>(`/content/people/${encodeURIComponent(handle)}`);
 }
 export async function followUser(handle: string, follow: boolean): Promise<boolean> {
-  await api(`/content/people/${encodeURIComponent(handle)}/follow`, { method: follow ? 'POST' : 'DELETE' });
+  await api(`/content/people/${encodeURIComponent(handle)}/${follow ? 'follow' : 'unfollow'}`, { method: 'POST' });
   return true;
 }
 export async function searchAll(query: string): Promise<SearchResult> {

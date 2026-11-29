@@ -10,6 +10,17 @@ export const SOCKET_REDIS_ADAPTER = process.env.SOCKET_REDIS_ADAPTER !== 'false'
 export const SENTRY_DSN = process.env.SENTRY_DSN?.trim() || undefined;
 
 export const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+export const IS_TEST = process.env.NODE_ENV === 'test';
+export const TRUST_PROXY_HOPS = Number(process.env.TRUST_PROXY_HOPS ?? (IS_PRODUCTION ? 1 : 0));
+
+/**
+ * Login/registration throttles. Tests raise these through env so a suite that
+ * logs in many users does not trip production-sized limits.
+ */
+export const AUTH_SHORT_LIMIT = Number(process.env.AUTH_SHORT_LIMIT ?? 5);
+export const AUTH_MEDIUM_LIMIT = Number(process.env.AUTH_MEDIUM_LIMIT ?? 20);
+export const THROTTLE_SHORT_LIMIT = Number(process.env.THROTTLE_SHORT_LIMIT ?? 120);
+export const THROTTLE_MEDIUM_LIMIT = Number(process.env.THROTTLE_MEDIUM_LIMIT ?? 1000);
 
 export const SESSION_COOKIE_DOMAIN = process.env.SESSION_COOKIE_DOMAIN?.trim() || undefined;
 

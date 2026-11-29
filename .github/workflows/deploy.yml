@@ -1,17 +1,34 @@
-name: validate-and-deploy
+name: deploy
+
+# Flow:
+#   pull request           -> CI only, nothing deploys
+#   push to main           -> validate, deploy staging, smoke-test staging
+#   manual (production)    -> requires the `production` environment approval
+# Never deploy straight to production from a push.
 
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        type: choice
+        options: [staging, production]
+        default: staging
+      confirm:
+        description: For production, type deploy-production
+        required: false
+        type: string
 
 concurrency:
-  group: studnet-deploy
-  cancel-in-progress: true
+  group: deploy-${{ github.event.inputs.environment || 'staging' }}
+  cancel-in-progress: false
 
 jobs:
   validate:
+    name: validate
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,22 +41,60 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
-  deploy-backend:
+  deploy-staging:
+    name: deploy staging
     needs: validate
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push' || github.event.inputs.environment == 'staging'
     runs-on: ubuntu-latest
+    environment: staging
     steps:
       - uses: actions/checkout@v4
       - uses: superfly/flyctl-actions/setup-flyctl@master
-      - name: Deploy API
+      - name: Deploy API (runs prisma migrate deploy as a release command)
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --config fly.api.staging.toml --remote-only
+      - name: Deploy worker
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --config fly.worker.staging.toml --remote-only
+      - name: Smoke test staging
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            curl -fsS -o /dev/null https://studnet-api-staging.fly.dev/api/v1/health && break
+            sleep 6
+          done
+          curl -fsS https://studnet-api-staging.fly.dev/api/v1/health
+          curl -fsS https://studnet-api-staging.fly.dev/api/v1/health/ready
+
+  deploy-production:
+    name: deploy production
+    needs: validate
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.event.inputs.environment == 'production' &&
+      github.event.inputs.confirm == 'deploy-production'
+    runs-on: ubuntu-latest
+    # Required reviewers on this GitHub Environment are the release gate.
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy API (runs prisma migrate deploy as a release command)
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: flyctl deploy --config fly.api.toml --remote-only
-      - name: Run database migrations
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-        run: "flyctl ssh console -a studnet-api -C 'npx prisma migrate deploy'"
       - name: Deploy worker
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
         run: flyctl deploy --config fly.worker.toml --remote-only
+      - name: Smoke test production
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            curl -fsS -o /dev/null https://studnet-api.fly.dev/api/v1/health && break
+            sleep 6
+          done
+          curl -fsS https://studnet-api.fly.dev/api/v1/health
+          curl -fsS https://studnet-api.fly.dev/api/v1/health/ready

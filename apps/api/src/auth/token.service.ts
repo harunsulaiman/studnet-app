@@ -3,6 +3,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 
 import { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET } from '../common/config/env';
+export const ACCESS_TOKEN_TTL_MS = 15 * 60 * 1000;
+export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+
 export interface TokenPair {
   accessToken: string;
   refreshToken: string;
@@ -25,7 +29,7 @@ export class TokenService {
 
     const refreshToken = this.jwtService.sign({ sub: userId, type: 'refresh' }, { secret: JWT_REFRESH_SECRET, expiresIn: '30d' });
     const refreshTokenHash = this.hashToken(refreshToken);
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
 
     return { accessToken, refreshToken, refreshTokenHash, expiresAt };
   }

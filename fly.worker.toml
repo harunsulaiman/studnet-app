@@ -1,14 +1,29 @@
 app = 'studnet-worker'
 primary_region = 'iad'
 
+# Must stay before the first table header or TOML binds them to that table.
+kill_signal = 'SIGTERM'
+kill_timeout = '30s'
+
 [build]
   dockerfile = 'apps/worker/Dockerfile'
 
 [env]
   NODE_ENV = 'production'
+  WORKER_HEALTH_PORT = '8081'
 
 [processes]
   app = 'node apps/worker/dist/main.js'
+
+# No [http_service]: the worker must not be reachable from the public internet.
+# Probes hit the internal HTTP server on WORKER_HEALTH_PORT (/health, /ready).
+[checks.worker-ready]
+  type = 'http'
+  port = 8081
+  path = '/ready'
+  interval = '15s'
+  timeout = '3s'
+  grace_period = '20s'
 
 [[vm]]
   memory = '512mb'

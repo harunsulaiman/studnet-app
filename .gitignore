@@ -11,5 +11,8 @@ test-results/
 *.tsbuildinfo
 audit-prod.json
 .vercel/
-.sprite/
+.sprite
 .neon
+.fly-token
+fly-secrets.ps1
+cf-token.json

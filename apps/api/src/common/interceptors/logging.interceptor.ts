@@ -1,18 +1,24 @@
 import { CallHandler, ExecutionContext, Injectable, Logger, NestInterceptor } from '@nestjs/common';
-import { Observable, tap } from 'rxjs';
+import type { Request, Response } from 'express';
+import type { Observable } from 'rxjs';
+import { finalize } from 'rxjs';
 
 @Injectable()
 export class LoggingInterceptor implements NestInterceptor {
   private readonly logger = new Logger('HTTP');
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const request = context.switchToHttp().getRequest<{ method: string; url: string }>();
     const startedAt = Date.now();
+    const request = context.switchToHttp().getRequest<Request>();
 
     return next.handle().pipe(
-      tap(() => {
+      finalize(() => {
+        const response = context.switchToHttp().getResponse<Response>();
         const duration = Date.now() - startedAt;
-        this.logger.log(`${request.method} ${request.url} ${duration}ms`);
+        // Only method/path/status/id: never query strings, bodies, cookies, or user data.
+        this.logger.log(
+          `${request.method} ${request.path} ${response.statusCode} +${duration}ms rid=${request.id ?? '-'}`,
+        );
       }),
     );
   }
